@@ -53,4 +53,4 @@ crash.log
 # Keys and credentials
 *.pem
 *.key
-.aws/
+.aws/ansible/inventory.ini

@@ -1,0 +1,51 @@
+---
+- name: Configure the web server and deploy the Flask container
+  hosts: web
+  become: true
+  vars:
+    dockerhub_user: thehood33
+    image_name: "{{ dockerhub_user }}/flask-cicd:latest"
+    container_name: flask-app
+
+  tasks:
+    - name: Update the apt cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Install Docker and the Python Docker library
+      ansible.builtin.apt:
+        name:
+          - docker.io
+          - python3-docker
+        state: present
+
+    - name: Make sure Docker is running and starts on boot
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Allow the ubuntu user to run Docker
+      ansible.builtin.user:
+        name: ubuntu
+        groups: docker
+        append: true
+
+    - name: Run the Flask container
+      community.docker.docker_container:
+        name: "{{ container_name }}"
+        image: "{{ image_name }}"
+        state: started
+        restart_policy: unless-stopped
+        published_ports:
+          - "80:5000"
+
+    - name: Check that the health endpoint responds
+      ansible.builtin.uri:
+        url: http://localhost/health
+        status_code: 200
+      register: health
+      retries: 5
+      delay: 3
+      until: health.status == 200
